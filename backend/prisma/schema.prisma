@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Provider {
+  SPOTIFY
+  APPLE_MUSIC
+  YOUTUBE_MUSIC
+  DEEZER
+  TIDAL
+  AMAZON_MUSIC
+}
+
+enum TransferStatus {
+  PENDING
+  MATCHING
+  TRANSFERRING
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+  CANCELLED
+}
+
+enum TransferItemStatus {
+  PENDING
+  MATCHED
+  NEEDS_REVIEW
+  ADDED
+  FAILED
+  SKIPPED
+}
+
+enum LogLevel {
+  DEBUG
+  INFO
+  WARN
+  ERROR
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String?
+  avatarUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  connectedAccounts ConnectedAccount[]
+  transfers         Transfer[]
+  logs              Log[]
+
+  @@map("users")
+}
+
+model ConnectedAccount {
+  id                String   @id @default(uuid())
+  userId            String
+  provider          Provider
+  providerAccountId String
+  profileName       String?
+  profileImageUrl   String?
+
+  // Encrypted at rest (AES-256-GCM) — see CryptoService. Never stored/returned in plaintext.
+  accessTokenEnc  String
+  refreshTokenEnc String?
+  scope           String?
+  expiresAt       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  playlists Playlist[]
+
+  sourceTransfers      Transfer[] @relation("SourceAccount")
+  destinationTransfers Transfer[] @relation("DestinationAccount")
+
+  @@unique([userId, provider, providerAccountId])
+  @@index([userId])
+  @@map("connected_accounts")
+}
+
+model Playlist {
+  id                 String  @id @default(uuid())
+  connectedAccountId String
+  providerPlaylistId String
+  name               String
+  description         String?
+  coverImageUrl      String?
+  ownerName          String?
+  trackCount         Int     @default(0)
+  totalDurationMs    Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  connectedAccount ConnectedAccount @relation(fields: [connectedAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([connectedAccountId, providerPlaylistId])
+  @@index([connectedAccountId])
+  @@map("playlists")
+}
+
+model Transfer {
+  id                     String         @id @default(uuid())
+  userId                 String
+  sourceAccountId        String
+  destinationAccountId   String
+  sourcePlaylistId       String
+  sourcePlaylistName     String
+  destinationPlaylistId  String?
+  status                 TransferStatus @default(PENDING)
+
+  totalSongs       Int @default(0)
+  transferredSongs Int @default(0)
+  failedSongs      Int @default(0)
+
+  syncEnabled Boolean @default(false)
+
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user                User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceAccount       ConnectedAccount @relation("SourceAccount", fields: [sourceAccountId], references: [id])
+  destinationAccount  ConnectedAccount @relation("DestinationAccount", fields: [destinationAccountId], references: [id])
+
+  items      TransferItem[]
+  syncConfig SyncConfig?
+
+  @@index([userId])
+  @@map("transfers")
+}
+
+model TransferItem {
+  id         String              @id @default(uuid())
+  transferId String
+  position   Int
+
+  sourceTrack   Json
+  matchedTrack  Json?
+  confidenceScore Float?
+  status        TransferItemStatus @default(PENDING)
+  errorMessage  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transfer Transfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+
+  @@index([transferId])
+  @@map("transfer_items")
+}
+
+model SyncConfig {
+  id              String   @id @default(uuid())
+  transferId      String   @unique
+  intervalMinutes Int      @default(60)
+  active          Boolean  @default(true)
+  lastSyncAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transfer Transfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+
+  @@map("sync_configs")
+}
+
+model Log {
+  id        String   @id @default(uuid())
+  userId    String?
+  level     LogLevel @default(INFO)
+  message   String
+  context   Json?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("logs")
+}

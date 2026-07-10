@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 10% 4%;
+    --foreground: 0 0% 98%;
+    --card: 240 10% 8%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 10% 8%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 263 70% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 6% 14%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 6% 14%;
+    --muted-foreground: 240 5% 65%;
+    --accent: 199 89% 55%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --success: 142 71% 45%;
+    --success-foreground: 0 0% 100%;
+    --border: 240 6% 20%;
+    --input: 240 6% 20%;
+    --ring: 263 70% 58%;
+    --radius: 0.875rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    background-image:
+      radial-gradient(60% 60% at 15% 10%, hsl(263 70% 50% / 0.16), transparent),
+      radial-gradient(50% 50% at 85% 0%, hsl(199 89% 50% / 0.14), transparent),
+      radial-gradient(70% 55% at 75% 95%, hsl(330 80% 50% / 0.16), transparent),
+      radial-gradient(55% 45% at 10% 92%, hsl(199 89% 50% / 0.12), transparent);
+    background-attachment: fixed;
+  }
+}
+
+@layer components {
+  /*
+   * Layered glass hierarchy: nav sits "closest to the page" (lightest blur,
+   * most transparent), cards are the mid layer, modals float "closest to the
+   * viewer" (heaviest blur + strongest shadow). Mirrors real depth-of-field.
+   */
+  .glass-nav {
+    @apply bg-background/50 backdrop-blur-md border-b border-white/5;
+  }
+
+  .glass {
+    @apply relative bg-card/60 backdrop-blur-xl border border-white/10;
+    box-shadow:
+      0 8px 32px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .glass-panel {
+    @apply glass rounded-2xl overflow-hidden;
+  }
+  .glass-panel::before {
+    /* Subtle grain so the blur reads as textured glass, not a flat tint. */
+    content: '';
+    @apply pointer-events-none absolute inset-0 opacity-[0.05] mix-blend-overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .glass-modal {
+    @apply glass-panel backdrop-blur-2xl;
+    box-shadow:
+      0 24px 64px rgba(0, 0, 0, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+
+  /* Diagonal light sweep on hover for clickable glass cards. */
+  .glass-hover {
+    @apply transition-colors hover:bg-card/80;
+  }
+  .glass-hover::after {
+    content: '';
+    @apply pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-700 ease-out;
+  }
+  .glass-hover:hover::after {
+    @apply translate-x-full;
+  }
+
+  .skeleton {
+    @apply relative overflow-hidden bg-secondary/60;
+  }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent animate-shimmer;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 999px;
+}
